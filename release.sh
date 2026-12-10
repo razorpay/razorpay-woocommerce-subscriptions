@@ -47,10 +47,13 @@ svn co $SVNURL $SVNPATH
 echo "Exporting the HEAD of master from git to the trunk of SVN"
 git checkout-index -a -f --prefix=$SVNPATH/trunk/
 
-echo "Ignoring github specific & deployment script"
+echo "Ignoring github specific, deployment script & test tooling"
 svn propset svn:ignore "release.sh
 .git
-.gitignore" "$SVNPATH/trunk/"
+.gitignore
+composer.json
+phpunit.xml.dist
+tests" "$SVNPATH/trunk/"
 
 # TODO: move assets to git repo
 # echo "Moving assets-wp-repo"

@@ -1,0 +1,17 @@
+{
+    "name": "razorpay/razorpay-woocommerce-subscriptions",
+    "description": "Razorpay Subscriptions for WooCommerce",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "require-dev": {
+        "phpunit/phpunit": "9.6.39"
+    },
+    "config": {
+        "platform": {
+            "php": "7.4.33"
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    }
+}

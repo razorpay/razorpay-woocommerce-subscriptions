@@ -140,7 +140,7 @@ class RZP_Subscriptions
             'customer_id'     => $customerId,
             'plan_id'         => $planId,
             'quantity'        => (int) $product['qty'],
-            'total_count'     => $length,
+            'total_count'     => $this->getBillingCycleCount($length, $orderId),
             'customer_notify' => 0,
             'notes'           => array(
                 'woocommerce_order_id'   => $orderId,
@@ -172,6 +172,17 @@ class RZP_Subscriptions
         }
 
         return $subscriptionData;
+    }
+
+    /**
+     * WooCommerce stores the length in billing periods (6 months), Razorpay's
+     * total_count is the number of charges (3 when billed every 2 months).
+     */
+    protected function getBillingCycleCount($length, $orderId)
+    {
+        $interval = (int) $this->getWooCommerceSubscriptionFromOrderId($orderId)->get_billing_interval();
+
+        return (int) ceil($length / max($interval, 1));
     }
 
     protected function getUpfrontAmount($signUpFee, $order, $product)

@@ -331,6 +331,8 @@ function woocommerce_razorpay_subscriptions_init()
 
         public function subscription_cancelled($subscription)
         {
+            $subscriptionId = '';
+
             try {
                 $this->subscriptions = new RZP_Subscriptions($this->getSetting('key_id'), $this->getSetting('key_secret'));
 
@@ -347,15 +349,11 @@ function woocommerce_razorpay_subscriptions_init()
                     return;
                 }
 
-                $subscriptionId = '';
-                if ($this->isHposEnabled())
+                $subscriptionId = $this->getRazorpaySubscriptionId($parentOrder);
+
+                if (empty($subscriptionId) === true)
                 {
-                    $order = wc_get_order($parentOrder->get_id());
-                    $subscriptionId = $order->get_meta(self::RAZORPAY_SUBSCRIPTION_ID);
-                }
-                else
-                {
-                    $subscriptionId = get_post_meta($parentOrder->get_id(), self::RAZORPAY_SUBSCRIPTION_ID)[0];
+                    return;
                 }
 
                 //Canceling the subscription value
@@ -368,11 +366,13 @@ function woocommerce_razorpay_subscriptions_init()
 
                 $this->subscriptions->cancelSubscription($subscriptionId,$subscriptionCycleEndAt);
             }catch (Exception $e) {
-                return new WP_Error('Razorpay Error: ', __($e->getMessage(), 'woocommerce-subscription'));
+                $this->addRazorpaySyncFailureNote($subscription, 'cancel', $subscriptionId, $e);
             }
         }
 
         function subscription_on_hold($subscription){
+            $subscriptionId = '';
+
             try {
                 $this->subscriptions = new RZP_Subscriptions($this->getSetting('key_id'), $this->getSetting('key_secret'));
 
@@ -389,26 +389,24 @@ function woocommerce_razorpay_subscriptions_init()
                     return;
                 }
 
-                $subscriptionId = '';
-                if ($this->isHposEnabled())
+                $subscriptionId = $this->getRazorpaySubscriptionId($parentOrder);
+
+                if (empty($subscriptionId) === true)
                 {
-                    $order = wc_get_order($parentOrder->get_id());
-                    $subscriptionId = $order->get_meta(self::RAZORPAY_SUBSCRIPTION_ID);
-                }
-                else
-                {
-                    $subscriptionId = get_post_meta($parentOrder->get_id(), self::RAZORPAY_SUBSCRIPTION_ID)[0];
+                    return;
                 }
 
                 $subscriptionPauseAt = ['pause_at' => 'now'];
 
                 $this->subscriptions->pauseSubscription($subscriptionId,$subscriptionPauseAt);
             }catch (Exception $e) {
-                return new WP_Error('Razorpay Error: ', __($e->getMessage(), 'woocommerce-subscription'));
+                $this->addRazorpaySyncFailureNote($subscription, 'pause', $subscriptionId, $e);
             }
         }
 
         function  subscription_reactivate($subscription){
+            $subscriptionId = '';
+
             try {
                 $this->subscriptions = new RZP_Subscriptions($this->getSetting('key_id'), $this->getSetting('key_secret'));
 
@@ -425,23 +423,43 @@ function woocommerce_razorpay_subscriptions_init()
                     return;
                 }
 
-                $subscriptionId = '';
-                if ($this->isHposEnabled())
+                $subscriptionId = $this->getRazorpaySubscriptionId($parentOrder);
+
+                if (empty($subscriptionId) === true)
                 {
-                    $order = wc_get_order($parentOrder->get_id());
-                    $subscriptionId = $order->get_meta(self::RAZORPAY_SUBSCRIPTION_ID);
-                }
-                else
-                {
-                    $subscriptionId = get_post_meta($parentOrder->get_id(), self::RAZORPAY_SUBSCRIPTION_ID)[0];
+                    return;
                 }
 
                 $subscriptionResumeAt = ['resume_at' => 'now'];
 
                 $this->subscriptions->resumeSubscription($subscriptionId,$subscriptionResumeAt);
             }catch (Exception $e) {
-                return new WP_Error('Razorpay Error: ', __($e->getMessage(), 'woocommerce-subscription'));
+                $this->addRazorpaySyncFailureNote($subscription, 'resume', $subscriptionId, $e);
             }
+        }
+
+        private function getRazorpaySubscriptionId($parentOrder)
+        {
+            if ($this->isHposEnabled())
+            {
+                return wc_get_order($parentOrder->get_id())->get_meta(self::RAZORPAY_SUBSCRIPTION_ID);
+            }
+
+            return get_post_meta($parentOrder->get_id(), self::RAZORPAY_SUBSCRIPTION_ID, true);
+        }
+
+        /**
+         * WooCommerce has already changed the status when these hooks run and ignores
+         * what they return, so the note is the only place a merchant sees the failure.
+         */
+        private function addRazorpaySyncFailureNote($subscription, $action, $subscriptionId, Exception $e)
+        {
+            $subscription->add_order_note(sprintf(
+                __('Razorpay was not updated: could not %1$s Razorpay subscription %2$s (%3$s). WooCommerce and Razorpay are now out of sync. Please %1$s this subscription from the Razorpay Dashboard.', 'woocommerce-subscription'),
+                $action,
+                $subscriptionId,
+                $e->getMessage()
+            ));
         }
 
         function isHposEnabled()
