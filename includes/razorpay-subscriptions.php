@@ -112,19 +112,45 @@ class RZP_Subscriptions
         return end($subscriptions);
     }
 
+    /**
+     * Every subscription API call needs the WooCommerce subscription's billing
+     * period and interval. When none is attached to the order (for example a
+     * plain product paid through this gateway), fail with a typed error instead
+     * of dereferencing false and fataling on the checkout path.
+     *
+     * @param $orderId
+     * @return mixed
+     * @throws Errors\Error
+     */
+    private function requireWooCommerceSubscription($orderId)
+    {
+        $subscription = $this->getWooCommerceSubscriptionFromOrderId($orderId);
+
+        if (empty($subscription) === true)
+        {
+            rzpSubscriptionErrorLog("Woocommerce orderId: $orderId No WooCommerce subscription is attached to the order");
+
+            throw new Errors\Error(
+                'Unable to create the Razorpay subscription: no WooCommerce subscription is attached to this order.',
+                WooErrors\SubscriptionErrorCode::API_SUBSCRIPTION_CREATION_FAILED,
+                400
+            );
+        }
+
+        return $subscription;
+    }
+
     protected function getSubscriptionCreateData($orderId)
     {
         $order = new WC_Order($orderId);
 
         $product = $this->getProductFromOrder($order);
 
-        $planId = $this->getProductPlanId($product, $order);
-
-        $customerId = $this->getCustomerId($order);
-
         $length = (int) WC_Subscriptions_Product::get_length($product['product_id']);
 
         //Subscription will not work in case of never expire case.
+        // Validated before creating the plan or customer so a perpetual
+        // subscription leaves no orphaned Razorpay entities behind.
 
         if ($length == 0)
         {
@@ -133,6 +159,10 @@ class RZP_Subscriptions
             throw new Exception('Perpetual subscriptions are not supported.');
         }
 
+        $planId = $this->getProductPlanId($product, $order);
+
+        $customerId = $this->getCustomerId($order);
+
         //The first payment is always set as an upfront amount to support woocommerce discounts like fixed
         // cart discounts which is only for the first payment.
 
@@ -140,7 +170,7 @@ class RZP_Subscriptions
             'customer_id'     => $customerId,
             'plan_id'         => $planId,
             'quantity'        => (int) $product['qty'],
-            'total_count'     => $length,
+            'total_count'     => $this->getBillingCycleCount($length, $orderId),
             'customer_notify' => 0,
             'notes'           => array(
                 'woocommerce_order_id'   => $orderId,
@@ -172,6 +202,19 @@ class RZP_Subscriptions
         }
 
         return $subscriptionData;
+    }
+
+    /**
+     * WooCommerce stores the length in billing periods (6 months), Razorpay's
+     * total_count is the number of charges (3 when billed every 2 months).
+     */
+    protected function getBillingCycleCount($length, $orderId)
+    {
+        $subscription = $this->requireWooCommerceSubscription($orderId);
+
+        $interval = (int) $subscription->get_billing_interval();
+
+        return (int) ceil($length / max($interval, 1));
     }
 
     protected function getUpfrontAmount($signUpFee, $order, $product)
@@ -285,7 +328,7 @@ class RZP_Subscriptions
 
     protected function getPlanArguments($product, $order)
     {
-        $sub          = $this->getWooCommerceSubscriptionFromOrderId($order->get_id());
+        $sub          = $this->requireWooCommerceSubscription($order->get_id());
 
         $period       = $sub->get_billing_period();
 
