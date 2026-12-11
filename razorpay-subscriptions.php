@@ -4,8 +4,8 @@
 Plugin Name: Razorpay Subscriptions for WooCommerce
 Plugin URI: https://razorpay.com
 Description: Razorpay Subscriptions for WooCommerce
-Version: 2.4.2
-Stable tag: 2.4.2
+Version: 2.4.3
+Stable tag: 2.4.3
 Author: Razorpay
 Author URI: https://razorpay.com
 */
@@ -365,7 +365,7 @@ function woocommerce_razorpay_subscriptions_init()
                 }
 
                 $this->subscriptions->cancelSubscription($subscriptionId,$subscriptionCycleEndAt);
-            }catch (Exception $e) {
+            }catch (Throwable $e) {
                 $this->addRazorpaySyncFailureNote($subscription, 'cancel', $subscriptionId, $e);
             }
         }
@@ -399,7 +399,7 @@ function woocommerce_razorpay_subscriptions_init()
                 $subscriptionPauseAt = ['pause_at' => 'now'];
 
                 $this->subscriptions->pauseSubscription($subscriptionId,$subscriptionPauseAt);
-            }catch (Exception $e) {
+            }catch (Throwable $e) {
                 $this->addRazorpaySyncFailureNote($subscription, 'pause', $subscriptionId, $e);
             }
         }
@@ -433,7 +433,7 @@ function woocommerce_razorpay_subscriptions_init()
                 $subscriptionResumeAt = ['resume_at' => 'now'];
 
                 $this->subscriptions->resumeSubscription($subscriptionId,$subscriptionResumeAt);
-            }catch (Exception $e) {
+            }catch (Throwable $e) {
                 $this->addRazorpaySyncFailureNote($subscription, 'resume', $subscriptionId, $e);
             }
         }
@@ -442,7 +442,9 @@ function woocommerce_razorpay_subscriptions_init()
         {
             if ($this->isHposEnabled())
             {
-                return wc_get_order($parentOrder->get_id())->get_meta(self::RAZORPAY_SUBSCRIPTION_ID);
+                $order = wc_get_order($parentOrder->get_id());
+
+                return (empty($order) === true) ? '' : $order->get_meta(self::RAZORPAY_SUBSCRIPTION_ID);
             }
 
             return get_post_meta($parentOrder->get_id(), self::RAZORPAY_SUBSCRIPTION_ID, true);
@@ -450,12 +452,23 @@ function woocommerce_razorpay_subscriptions_init()
 
         /**
          * WooCommerce has already changed the status when these hooks run and ignores
-         * what they return, so the note is the only place a merchant sees the failure.
+         * its return value, so the note is the only place a merchant sees the failure.
+         * The same failure is also logged, so it shows up in the plugin's log even
+         * when the merchant never opens the order.
          */
-        private function addRazorpaySyncFailureNote($subscription, $action, $subscriptionId, Exception $e)
+        private function addRazorpaySyncFailureNote($subscription, $action, $subscriptionId, Throwable $e)
         {
+            $subscriptionId = (empty($subscriptionId) === true) ? 'unknown' : $subscriptionId;
+
+            rzpSubscriptionErrorLog(sprintf(
+                'WooCommerce subscription %1$s: could not %2$s on Razorpay (%3$s)',
+                $subscriptionId,
+                $action,
+                $e->getMessage()
+            ));
+
             $subscription->add_order_note(sprintf(
-                __('Razorpay was not updated: could not %1$s Razorpay subscription %2$s (%3$s). WooCommerce and Razorpay are now out of sync. Please %1$s this subscription from the Razorpay Dashboard.', 'woocommerce-subscription'),
+                __('Razorpay was not updated: could not %1$s Razorpay subscription %2$s (%3$s). WooCommerce and Razorpay are now out of sync. Please %1$s this subscription from the Razorpay Dashboard.', 'razorpay-subscriptions-for-woocommerce'),
                 $action,
                 $subscriptionId,
                 $e->getMessage()

@@ -62,6 +62,21 @@ final class RzpTestSuite
         $this->postMeta[$orderId]['razorpay_subscription_id'] = array($razorpaySubscriptionId);
     }
 
+    /**
+     * An order that will reach the gateway without a WooCommerce subscription
+     * attached, which is the path that used to dereference false.
+     */
+    public function expectSubscriptionProductWithoutWooSubscription(int $orderId, int $productId, int $length): void
+    {
+        $this->orderItems[$orderId] = array(
+            array('product_id' => $productId, 'qty' => 1, 'name' => 'Box'),
+        );
+
+        $this->productLength[$productId] = $length;
+
+        $this->subscriptionsForOrder[$orderId] = array();
+    }
+
     public function replyWithFailure(string $operation, string $message): void
     {
         $this->spy->failures[$operation] = $message;

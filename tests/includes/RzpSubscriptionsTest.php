@@ -13,7 +13,15 @@ final class RzpSubscriptionsTest extends TestCase
     public function testCreateSubscription(array $args, array $want): void
     {
         $suite = RzpTestSuite::setup();
-        $suite->expectSubscriptionOrder(self::ORDER_ID, self::PRODUCT_ID, $args['length'], $args['interval']);
+
+        if (isset($args['noWooSubscription']) === true)
+        {
+            $suite->expectSubscriptionProductWithoutWooSubscription(self::ORDER_ID, self::PRODUCT_ID, $args['length']);
+        }
+        else
+        {
+            $suite->expectSubscriptionOrder(self::ORDER_ID, self::PRODUCT_ID, $args['length'], $args['interval']);
+        }
 
         $got = array('error' => null);
 
@@ -55,11 +63,19 @@ final class RzpSubscriptionsTest extends TestCase
                 array('length' => 5, 'interval' => 2),
                 self::created(2, 3),
             ),
-            'should not create a Razorpay subscription when the product never expires' => array(
+            'should not create any Razorpay entity when the product never expires' => array(
                 array('length' => 0, 'interval' => 2),
                 array(
                     'error'         => Exception::class,
-                    'plans'         => array(self::planPayload(2)),
+                    'plans'         => array(),
+                    'subscriptions' => array(),
+                ),
+            ),
+            'should fail with a typed error when the order has no WooCommerce subscription' => array(
+                array('length' => 6, 'interval' => 1, 'noWooSubscription' => true),
+                array(
+                    'error'         => \Razorpay\Api\Errors\Error::class,
+                    'plans'         => array(),
                     'subscriptions' => array(),
                 ),
             ),

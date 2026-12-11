@@ -87,6 +87,13 @@ final class WcRazorpaySubscriptionTest extends TestCase
                 },
                 self::synced('pause', array('pause_at' => 'now')),
             ),
+            'should read the Razorpay subscription id from the order when HPOS is enabled' => array(
+                function (RzpTestSuite $suite, FakeWcSubscription $subscription) {
+                    self::withRazorpaySubscription($suite, $subscription);
+                    $suite->hposEnabled = true;
+                },
+                self::synced('pause', array('pause_at' => 'now')),
+            ),
             'should skip the pause call when the Razorpay subscription is not active' => array(
                 function (RzpTestSuite $suite, FakeWcSubscription $subscription) {
                     self::withRazorpaySubscription($suite, $subscription);
@@ -124,6 +131,14 @@ final class WcRazorpaySubscriptionTest extends TestCase
             'should resume on Razorpay when the Razorpay subscription is paused' => array(
                 function (RzpTestSuite $suite, FakeWcSubscription $subscription) {
                     self::withRazorpaySubscription($suite, $subscription);
+                    $suite->spy->subscriptionStatus = 'paused';
+                },
+                self::synced('resume', array('resume_at' => 'now')),
+            ),
+            'should read the Razorpay subscription id from the order when HPOS is enabled' => array(
+                function (RzpTestSuite $suite, FakeWcSubscription $subscription) {
+                    self::withRazorpaySubscription($suite, $subscription);
+                    $suite->hposEnabled      = true;
                     $suite->spy->subscriptionStatus = 'paused';
                 },
                 self::synced('resume', array('resume_at' => 'now')),

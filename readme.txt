@@ -4,7 +4,7 @@ Tags: razorpay, payments, india, woocommerce, ecommerce, recurring, subscription
 Requires at least: 3.9.2
 Requires PHP: 7.4
 Tested up to: 6.9.4
-Stable tag: 2.4.2
+Stable tag: 2.4.3
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -100,6 +100,12 @@ We support Subscriptions for a maximum duration of 100 years.
 The number of billing cycles depends if the subscription is billed daily, weekly, monthly or yearly.
 
 == Changelog ==
+
+= 2.4.3 =
+* Fixed, Subscriptions billed every N periods now send the correct number of charges as total_count.
+* Fixed, Fatal error when the order has no WooCommerce subscription attached.
+* Fixed, Cancellation, pause and resume failures are now logged and noted on the subscription.
+* Fixed, No Razorpay plan or customer is created for perpetual subscriptions.
 
 = 2.4.2 =
 * Updated php support version info and subscription flags uses

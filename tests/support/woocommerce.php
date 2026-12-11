@@ -83,7 +83,7 @@ namespace
 
     function wcs_get_subscriptions_for_order($orderId)
     {
-        return RzpTestSuite::current()->subscriptionsForOrder[$orderId];
+        return RzpTestSuite::current()->subscriptionsForOrder[$orderId] ?? array();
     }
 
     function wcs_get_price_including_tax($product, $args = array())
